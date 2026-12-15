@@ -1,7 +1,7 @@
 // Update DEPLOYED_PROJECT_JSON_URL with the hosted/raw GitHub projects.json URL when deploying.
 // When empty, development mode reads directly from ../PortfolioProjectManager/projects.json.
 // const DEPLOYED_PROJECT_JSON_URL = "https://raw.githubusercontent.com/RohitSingh-04/crispy-waffle/main/projects.json";
-const DEPLOYED_PROJECT_JSON_URL = "https://rohitsingh-04.github.io/crispy-waffle/projects.json";
+const DEPLOYED_PROJECT_JSON_URL = "https://rohiyaa.github.io/crispy-waffle/projects.json";
 const DEV_PROJECT_JSON_URL = "../PortfolioProjectManager/projects.json";
 const FALLBACK_ICON_URL = "assets/img/code-icon.svg";
 const DEBUG = false;
