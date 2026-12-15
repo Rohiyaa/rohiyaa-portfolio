@@ -4,6 +4,7 @@
 const DEPLOYED_PROJECT_JSON_URL = "https://rohiyaa.github.io/crispy-waffle/projects.json";
 const DEV_PROJECT_JSON_URL = "../PortfolioProjectManager/projects.json";
 const FALLBACK_ICON_URL = "assets/img/code-icon.svg";
+const INITIAL_VISIBLE_PROJECTS = 6;
 const DEBUG = false;
 const cacheBuster = `?v=${Date.now()}`;
 
@@ -36,8 +37,143 @@ function createSafeLink(label, url) {
     return link;
 }
 
+function createProjectCard(item) {
+    const name = item["project-name"] || item.project_name || "Untitled Project";
+    const desc = item.desc || "No description provided.";
+    const onGit = Boolean(item["on-git"] ?? item.on_git);
+    const isDeployed = Boolean(item.is_deployed);
+    const gitUrl = (item.git_url || "").trim();
+    const deployUrl = (item.deployement_url || item.deployment_url || "").trim();
+    const iconUrl = normalizeGitHubRawUrl(item.icon_url);
+
+    const card = document.createElement("article");
+    card.className = "card project-card";
+
+    const top = document.createElement("div");
+
+    const titleRow = document.createElement("div");
+    titleRow.className = "project-title-row";
+
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "project-icon-wrap";
+
+    const img = document.createElement("img");
+    img.alt = `${name} icon`;
+    img.decoding = "async";
+
+    if (iconUrl) {
+        img.className = "project-icon";
+        img.referrerPolicy = "no-referrer";
+        img.src = iconUrl;
+        img.addEventListener(
+            "error",
+            () => {
+                if (img.dataset.fallbackApplied) return;
+                img.dataset.fallbackApplied = "true";
+                img.classList.add("project-icon--fallback");
+                img.removeAttribute("referrerpolicy");
+                img.src = FALLBACK_ICON_URL;
+            },
+            { once: true }
+        );
+    } else {
+        img.className = "project-icon project-icon--fallback";
+        img.src = FALLBACK_ICON_URL;
+    }
+
+    iconWrap.appendChild(img);
+    titleRow.appendChild(iconWrap);
+
+    const heading = document.createElement("h3");
+    heading.textContent = name;
+    titleRow.appendChild(heading);
+    top.appendChild(titleRow);
+
+    const descEl = document.createElement("p");
+    descEl.className = "project-desc";
+    descEl.textContent = desc;
+    top.appendChild(descEl);
+
+    card.appendChild(top);
+
+    const bottom = document.createElement("div");
+
+    const badges = document.createElement("div");
+    badges.className = "project-badges";
+    if (isDeployed) {
+        const liveBadge = document.createElement("span");
+        liveBadge.className = "badge";
+        liveBadge.textContent = "Live";
+        badges.appendChild(liveBadge);
+    }
+    if (badges.childElementCount > 0) {
+        bottom.appendChild(badges);
+    }
+
+    const links = document.createElement("div");
+    links.className = "project-links";
+    if (onGit && gitUrl) {
+        links.appendChild(createSafeLink("GitHub Repo", gitUrl));
+    }
+    if (isDeployed && deployUrl) {
+        links.appendChild(createSafeLink("Live Demo", deployUrl));
+    }
+    if (links.childElementCount > 0) {
+        links.style.marginTop = "10px";
+        bottom.appendChild(links);
+    }
+
+    card.appendChild(bottom);
+    return card;
+}
+
+function createShowAllButton(remainingCount, onExpand) {
+    const actions = document.createElement("div");
+    actions.className = "projects-actions";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn projects-show-all-btn";
+    btn.setAttribute("aria-expanded", "false");
+
+    const label = document.createElement("span");
+    label.textContent = `Show All (${remainingCount} more)`;
+
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    arrow.setAttribute("class", "show-all-arrow");
+    arrow.setAttribute("width", "16");
+    arrow.setAttribute("height", "16");
+    arrow.setAttribute("viewBox", "0 0 24 24");
+    arrow.setAttribute("fill", "none");
+    arrow.setAttribute("stroke", "currentColor");
+    arrow.setAttribute("stroke-width", "2");
+    arrow.setAttribute("stroke-linecap", "round");
+    arrow.setAttribute("stroke-linejoin", "round");
+    arrow.setAttribute("aria-hidden", "true");
+
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", "M12 5v14");
+    const head = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    head.setAttribute("d", "M19 12l-7 7-7-7");
+    arrow.append(line, head);
+
+    btn.append(label, arrow);
+    btn.addEventListener("click", () => {
+        btn.disabled = true;
+        btn.setAttribute("aria-expanded", "true");
+        onExpand(actions);
+    });
+
+    actions.appendChild(btn);
+    return actions;
+}
+
 function renderProjects(projects, container) {
     container.innerHTML = "";
+    const existingActions = container.parentElement?.querySelector(".projects-actions");
+    if (existingActions) {
+        existingActions.remove();
+    }
 
     if (!Array.isArray(projects) || projects.length === 0) {
         const empty = document.createElement("p");
@@ -47,94 +183,31 @@ function renderProjects(projects, container) {
         return;
     }
 
-    for (const item of projects) {
-        const name = item["project-name"] || item.project_name || "Untitled Project";
-        const desc = item.desc || "No description provided.";
-        const onGit = Boolean(item["on-git"] ?? item.on_git);
-        const isDeployed = Boolean(item.is_deployed);
-        const gitUrl = (item.git_url || "").trim();
-        const deployUrl = (item.deployement_url || item.deployment_url || "").trim();
-        const iconUrl = normalizeGitHubRawUrl(item.icon_url);
+    const visibleProjects =
+        projects.length > INITIAL_VISIBLE_PROJECTS
+            ? projects.slice(0, INITIAL_VISIBLE_PROJECTS)
+            : projects;
 
-        const card = document.createElement("article");
-        card.className = "card project-card";
+    for (const item of visibleProjects) {
+        container.appendChild(createProjectCard(item));
+    }
 
-        const top = document.createElement("div");
+    if (projects.length > INITIAL_VISIBLE_PROJECTS) {
+        const remainingProjects = projects.slice(INITIAL_VISIBLE_PROJECTS);
+        const actions = createShowAllButton(remainingProjects.length, (actionsEl) => {
+            const fragment = document.createDocumentFragment();
+            remainingProjects.forEach((item, index) => {
+                const card = createProjectCard(item);
+                card.classList.add("project-card--entering");
+                card.style.animationDelay = `${Math.min(index * 45, 420)}ms`;
+                fragment.appendChild(card);
+            });
+            container.appendChild(fragment);
 
-        const titleRow = document.createElement("div");
-        titleRow.className = "project-title-row";
-
-        const iconWrap = document.createElement("span");
-        iconWrap.className = "project-icon-wrap";
-
-        const img = document.createElement("img");
-        img.alt = `${name} icon`;
-        img.decoding = "async";
-
-        if (iconUrl) {
-            img.className = "project-icon";
-            img.referrerPolicy = "no-referrer";
-            img.src = iconUrl;
-            img.addEventListener(
-                "error",
-                () => {
-                    if (img.dataset.fallbackApplied) return;
-                    img.dataset.fallbackApplied = "true";
-                    img.classList.add("project-icon--fallback");
-                    img.removeAttribute("referrerpolicy");
-                    img.src = FALLBACK_ICON_URL;
-                },
-                { once: true }
-            );
-        } else {
-            img.className = "project-icon project-icon--fallback";
-            img.src = FALLBACK_ICON_URL;
-        }
-
-        iconWrap.appendChild(img);
-        titleRow.appendChild(iconWrap);
-
-        const heading = document.createElement("h3");
-        heading.textContent = name;
-        titleRow.appendChild(heading);
-        top.appendChild(titleRow);
-
-        const descEl = document.createElement("p");
-        descEl.className = "project-desc";
-        descEl.textContent = desc;
-        top.appendChild(descEl);
-
-        card.appendChild(top);
-
-        const bottom = document.createElement("div");
-
-        const badges = document.createElement("div");
-        badges.className = "project-badges";
-        if (isDeployed) {
-            const liveBadge = document.createElement("span");
-            liveBadge.className = "badge";
-            liveBadge.textContent = "Live";
-            badges.appendChild(liveBadge);
-        }
-        if (badges.childElementCount > 0) {
-            bottom.appendChild(badges);
-        }
-
-        const links = document.createElement("div");
-        links.className = "project-links";
-        if (onGit && gitUrl) {
-            links.appendChild(createSafeLink("GitHub Repo", gitUrl));
-        }
-        if (isDeployed && deployUrl) {
-            links.appendChild(createSafeLink("Live Demo", deployUrl));
-        }
-        if (links.childElementCount > 0) {
-            links.style.marginTop = "10px";
-            bottom.appendChild(links);
-        }
-
-        card.appendChild(bottom);
-        container.appendChild(card);
+            actionsEl.classList.add("is-hidden");
+            window.setTimeout(() => actionsEl.remove(), 220);
+        });
+        container.insertAdjacentElement("afterend", actions);
     }
 }
 
